@@ -1,0 +1,24 @@
+{
+  "name": "oracle-retail-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.oracle.OracleConnector",
+    "tasks.max": "1",
+    "database.hostname": "oracle",
+    "database.port": "1521",
+    "database.user": "c##dbzuser",
+    "database.password": "dbz",
+    "database.dbname": "XE",
+    "database.pdb.name": "XEPDB1",
+    "topic.prefix": "oracle.retail",
+    "schema.include.list": "RETAIL",
+    "table.include.list": "RETAIL.CUSTOMERS,RETAIL.PRODUCTS,RETAIL.INVENTORY,RETAIL.ORDERS,RETAIL.ORDER_LINES,RETAIL.AUDIT_LOG",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:9092",
+    "schema.history.internal.kafka.topic": "schema-changes.retail",
+    "database.connection.adapter": "logminer",
+    "log.mining.strategy": "online_catalog",
+    "tombstones.on.delete": "false",
+    "decimal.handling.mode": "precise",
+    "time.precision.mode": "connect",
+    "include.schema.changes": "true"
+  }
+}
