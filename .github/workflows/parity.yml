@@ -1,0 +1,33 @@
+name: parity
+
+on:
+  push:
+    branches: [main, "cursor/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  postgres-parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Start PostgreSQL
+        run: docker compose up -d postgres
+
+      - name: Wait for ready
+        run: |
+          for i in $(seq 1 60); do
+            if docker compose exec -T postgres pg_isready -U migrator -d retail_pg; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker compose logs postgres
+          exit 1
+
+      - name: Run parity SQL
+        run: |
+          docker compose exec -T postgres \
+            psql -U migrator -d retail_pg -v ON_ERROR_STOP=1 \
+            -f - < tests/sql/01_parity_checks.sql

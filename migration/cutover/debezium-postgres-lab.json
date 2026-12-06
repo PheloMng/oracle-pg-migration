@@ -1,0 +1,21 @@
+{
+  "name": "postgres-retail-lab-connector",
+  "config": {
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "migrator",
+    "database.password": "migrator",
+    "database.dbname": "retail_pg",
+    "topic.prefix": "lab.retail",
+    "schema.include.list": "retail",
+    "table.include.list": "retail.customers,retail.products,retail.inventory,retail.orders,retail.order_lines,retail.audit_log",
+    "plugin.name": "pgoutput",
+    "publication.autocreate.mode": "filtered",
+    "slot.name": "opm_retail_slot",
+    "tombstones.on.delete": "false",
+    "decimal.handling.mode": "precise",
+    "time.precision.mode": "connect"
+  }
+}

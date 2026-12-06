@@ -1,0 +1,93 @@
+# Local lab stack for the Oracle → PostgreSQL migration demo.
+# PostgreSQL is always on. Kafka/Debezium are optional (profile: cdc).
+# Oracle XE is optional (profile: oracle) — needs enough RAM and license acceptance.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: opm-postgres
+    environment:
+      POSTGRES_USER: migrator
+      POSTGRES_PASSWORD: migrator
+      POSTGRES_DB: retail_pg
+    command:
+      - postgres
+      - -c
+      - wal_level=logical
+      - -c
+      - max_replication_slots=4
+      - -c
+      - max_wal_senders=4
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./postgres/02_routines.sql:/docker-entrypoint-initdb.d/02_routines.sql:ro
+      - ./postgres/03_seed.sql:/docker-entrypoint-initdb.d/03_seed.sql:ro
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U migrator -d retail_pg"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  zookeeper:
+    profiles: ["cdc"]
+    image: quay.io/debezium/zookeeper:2.7
+    container_name: opm-zookeeper
+    ports:
+      - "2181:2181"
+
+  kafka:
+    profiles: ["cdc"]
+    image: quay.io/debezium/kafka:2.7
+    container_name: opm-kafka
+    ports:
+      - "9092:9092"
+    environment:
+      ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+    depends_on:
+      - zookeeper
+
+  connect:
+    profiles: ["cdc"]
+    image: quay.io/debezium/connect:2.7
+    container_name: opm-connect
+    ports:
+      - "8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: opm-connect
+      CONFIG_STORAGE_TOPIC: opm_connect_configs
+      OFFSET_STORAGE_TOPIC: opm_connect_offsets
+      STATUS_STORAGE_TOPIC: opm_connect_statuses
+      KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+    depends_on:
+      - kafka
+      - postgres
+
+  oracle:
+    profiles: ["oracle"]
+    image: gvenzl/oracle-xe:21-slim
+    container_name: opm-oracle
+    environment:
+      ORACLE_PASSWORD: OraclePass123
+      APP_USER: retail
+      APP_USER_PASSWORD: RetailPass123
+    ports:
+      - "1521:1521"
+    volumes:
+      - ./oracle/retail:/container-entrypoint-initdb.d/retail:ro
+      - oradata:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 120s
+
+volumes:
+  pgdata:
+  oradata:
